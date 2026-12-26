@@ -1,5 +1,6 @@
 #pragma once
 #include <QObject>
+#include <QStringList>
 #include <QUrl>
 class QNetworkAccessManager;
 class QNetworkReply;
@@ -21,9 +22,10 @@ signals:
     void available(const QString &version);
     void nothing(const QString &message);
     void progress(double part);
-    void installed(bool restart);
+    void installed();
     void failed(const QString &message);
-    void quitWanted(); // the installer needs the program closed
+    // Windows: close the program, then run this to install and start the new one.
+    void ready(const QString &installer, const QStringList &arguments);
 
 private:
     void got(bool asked);

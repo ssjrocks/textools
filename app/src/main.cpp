@@ -6,7 +6,13 @@
 #include <QFileInfo>
 #include <QLocalServer>
 #include <QLocalSocket>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QTimer>
 #include <cstdio>
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
 
 // One window for everything: a second start hands its files to the first.
 static QString door() {
@@ -17,6 +23,26 @@ static QString door() {
         "USER"
 #endif
     ));
+}
+// --check: does this copy work here? Opens the window, runs a tool and says how it went.
+static int check(QApplication &app) {
+    MainWindow w;
+    w.show();
+    w.newPage(Text("pear\napple\n"), "Check");
+    w.showTool("sort-lines");
+    int code = 1;
+    QTimer::singleShot(500, &w, [&] { w.toolPanel()->start(); });
+    QTimer::singleShot(1500, &w, [&] {
+        const Text t = w.page()->ed->text();
+        code = t.read(0, 100) == "apple\npear\n" && !w.grab().isNull() ? 0 : 1;
+        printf("Textools %s on %s, Qt %s: %s\n", qPrintable(engine::version()), qPrintable(QGuiApplication::platformName()), qVersion(), code ? "FAILED" : "works");
+        fflush(stdout);
+        for (Page *p : w.pages())
+            p->ed->setDoc({});
+        app.quit();
+    });
+    app.exec();
+    return code;
 }
 static bool handOver(const QStringList &files) {
     QLocalSocket s;
@@ -43,6 +69,17 @@ int main(int argc, char **argv) {
     QApplication app(argc, argv);
     app.setApplicationVersion(engine::version());
     app.setWindowIcon(QIcon(":/textools.png"));
+#ifdef Q_OS_WIN
+    // The installer waits for this to go before it replaces the program.
+    CreateMutexW(nullptr, FALSE, L"TextoolsRunning");
+#endif
+    if (app.arguments().contains("--check")) {
+        QStandardPaths::setTestModeEnabled(true);
+        QCoreApplication::setApplicationName("Textools-check");
+        QSettings().setValue("updates", false);
+        applyTheme(app, "system");
+        return check(app);
+    }
     QStringList files;
     bool own = false;
     for (const QString &a : app.arguments().mid(1)) {

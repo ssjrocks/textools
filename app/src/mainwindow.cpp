@@ -190,7 +190,17 @@ MainWindow::MainWindow() : prefs(Prefs::load()), catalog(engine::catalog()) {
     connect(updater, &Updater::progress, this, [this](double f) { top->label->setText(tr("Downloading the update… %1 %").arg(int(f * 100))); });
     connect(updater, &Updater::nothing, this, [this](const QString &s) { say(s, 10000); });
     connect(updater, &Updater::failed, this, [this](const QString &s) { top->tell(s, {{tr("Open download page"), [this] { QDesktopServices::openUrl(QUrl(updater->page)); }}, {tr("Close"), {}}}); });
-    connect(updater, &Updater::quitWanted, this, [this] { close(); });
+    connect(updater, &Updater::ready, this, [this](const QString &file, const QStringList &args) {
+        top->tell(tr("The update is ready."), {{tr("Install and restart"), [this, file, args] {
+                      askToClose([this, file, args] {
+                          if (QProcess::startDetached(file, args))
+                              qApp->quit();
+                          else
+                              top->tell(tr("The installer couldn't be started."), {{tr("Close"), {}}});
+                      });
+                  }},
+                  {tr("Later"), {}}});
+    });
     connect(updater, &Updater::installed, this, [this] {
         top->tell(tr("The update is installed. It is used from the next start."), {{tr("Restart now"), [this] {
                       askToClose([] {

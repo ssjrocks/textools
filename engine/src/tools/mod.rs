@@ -243,6 +243,14 @@ pub fn catalog() -> &'static [Tool] {
         v.extend(codec::tools());
         v.extend(misc::tools());
         v.extend(generate::tools());
+        // Tools of a category together, whichever file they come from.
+        let mut order: Vec<&str> = Vec::new();
+        for t in &v {
+            if !order.contains(&t.category) {
+                order.push(t.category);
+            }
+        }
+        v.sort_by_key(|t: &Tool| order.iter().position(|c| *c == t.category));
         v
     })
 }

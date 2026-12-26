@@ -1,0 +1,7 @@
+Textools uses the Qt libraries (Core, Gui, Widgets, Network), which are
+Copyright (C) The Qt Company Ltd. and other contributors, under the GNU Lesser
+General Public License version 3. They are separate files next to the program
+and may be replaced by your own build of the same version.
+
+Source: https://download.qt.io/official_releases/qt/
+Licence: https://www.gnu.org/licenses/lgpl-3.0.html

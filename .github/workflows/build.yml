@@ -1,0 +1,210 @@
+# Tests and packages for Linux and Windows. A tag vX.Y.Z also makes the release.
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  QT: 6.8.3
+  CARGO_TERM_COLOR: never
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Libraries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends cmake ninja-build libgl-dev libegl-dev libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libxcb-randr0 libwayland-client0 libwayland-cursor0 libwayland-egl1 libgtk-3-0 libdbus-1-3 fonts-dejavu-core xvfb desktop-file-utils
+          rustup toolchain install stable --profile minimal && rustup default stable
+          pipx install aqtinstall
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/Qt
+            ~/.cargo/registry
+            target
+          key: linux-${{ env.QT }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: linux-${{ env.QT }}-
+      - name: Qt
+        run: test -d ~/Qt/$QT || aqt install-qt linux desktop $QT linux_gcc_64 -O ~/Qt
+      - name: Engine tests
+        run: cargo test -p textools-engine --no-fail-fast
+      - name: Build
+        run: |
+          cargo build --release
+          cmake -S app -B build/app -G Ninja -DTESTS=ON -DCMAKE_PREFIX_PATH=$HOME/Qt/$QT/gcc_64 \
+            -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON "-DCMAKE_INSTALL_RPATH=\$ORIGIN/../lib" -DCMAKE_EXE_LINKER_FLAGS=-Wl,--disable-new-dtags
+          cmake --build build/app
+      - name: Window tests
+        run: |
+          export LD_LIBRARY_PATH=$HOME/Qt/$QT/gcc_64/lib QT_PLUGIN_PATH=$HOME/Qt/$QT/gcc_64/plugins
+          QT_QPA_PLATFORM=offscreen build/app/ui-test 2>&1 | grep -v propagateSizeHints
+          exit ${PIPESTATUS[0]}
+      - name: Packages
+        run: |
+          curl -fsSL -o build/appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x build/appimagetool
+          desktop-file-validate packaging/linux/textools.desktop
+          QT_DIR=$HOME/Qt/$QT/gcc_64 APPIMAGETOOL=$PWD/build/appimagetool packaging/linux/build.sh
+      - name: Install and start it on several systems
+        run: |
+          cat > build/try.sh <<'T'
+          set -e
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq >/dev/null
+          apt-get install -yqq --no-install-recommends /dist/textools_*_amd64.deb xvfb xauth fonts-dejavu-core >/dev/null
+          . /etc/os-release; echo "== $PRETTY_NAME"
+          textools --version
+          printf 'b\na\n' | textools-cli sort-lines
+          QT_QPA_PLATFORM=offscreen textools --check
+          QT_QPA_PLATFORM=xcb xvfb-run -a textools --check
+          T
+          for i in ubuntu:22.04 ubuntu:24.04 debian:12 debian:13; do
+            docker run --rm -v $PWD/dist:/dist -v $PWD/build/try.sh:/try.sh $i bash /try.sh
+          done
+          echo "== AppImage"
+          APPIMAGE_EXTRACT_AND_RUN=1 QT_QPA_PLATFORM=xcb xvfb-run -a dist/*.AppImage --check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/*
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            C:/Qt
+            ~/.cargo/registry
+            target
+          key: windows-${{ env.QT }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: windows-${{ env.QT }}-
+      - name: Qt
+        run: |
+          if (-not (Test-Path C:/Qt/$env:QT)) {
+            pip install -q aqtinstall
+            python -m aqt install-qt windows desktop $env:QT win64_msvc2022_64 -O C:/Qt
+          }
+          "C:/Qt/$env:QT/msvc2022_64/bin" >> $env:GITHUB_PATH
+      - name: Engine tests
+        run: cargo test -p textools-engine --no-fail-fast
+      - name: Build
+        run: |
+          cargo build --release
+          cmake -S app -B build/app -G "Visual Studio 17 2022" -A x64 -DTESTS=ON "-DCMAKE_PREFIX_PATH=C:/Qt/$env:QT/msvc2022_64"
+          cmake --build build/app --config Release --parallel
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Window tests
+        run: |
+          $p = Start-Process build/app/Release/ui-test.exe -ArgumentList "-o", "build/ui.txt,txt" -PassThru -NoNewWindow
+          $null = $p.Handle
+          if (-not $p.WaitForExit(300000)) { Get-Content build/ui.txt; throw "still running after 5 minutes" }
+          Get-Content build/ui.txt
+          exit $p.ExitCode
+      - name: Packages
+        run: |
+          $v = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
+          New-Item -ItemType Directory -Force build/win, dist | Out-Null
+          Copy-Item build/app/Release/textools.exe, target/release/textools-cli.exe, LICENSE, README.md, TOOLS.md build/win
+          Copy-Item -Recurse licenses build/win/licenses
+          windeployqt --release --no-translations --no-system-d3d-compiler --no-opengl-sw --no-compiler-runtime --plugindir build/win/plugins build/win/textools.exe
+          if ($LASTEXITCODE) { exit 1 }
+          # Microsoft's runtime next to the program, so nothing else has to be installed.
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC143.CRT" | Select-Object -Last 1
+          Copy-Item "$crt\msvcp140.dll", "$crt\msvcp140_1.dll", "$crt\msvcp140_2.dll", "$crt\vcruntime140.dll", "$crt\vcruntime140_1.dll" build/win
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            $env:PATH += ";${env:ProgramFiles(x86)}\Inno Setup 6"
+            if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
+          }
+          iscc /Q /DVersion=$v packaging\windows\textools.iss
+          if ($LASTEXITCODE) { exit 1 }
+          Compress-Archive build/win/* dist/Textools-$v-windows-portable.zip
+          Get-ChildItem dist
+      - name: Install it, start it, update it
+        run: |
+          function Run-Setup($arguments) {
+            $s = Start-Process (Get-Item dist/*-setup.exe).FullName -ArgumentList $arguments -PassThru
+            $null = $s.Handle
+            if (-not $s.WaitForExit(180000)) { throw "setup still running after 3 minutes" }
+            if ($s.ExitCode -ne 0) { throw "setup exited with $($s.ExitCode)" }
+          }
+          function Check($exe) {
+            $p = Start-Process $exe -ArgumentList "--check" -PassThru
+            $null = $p.Handle
+            if (-not $p.WaitForExit(60000)) { throw "$exe hangs" }
+            if ($p.ExitCode -ne 0) { throw "$exe --check: $($p.ExitCode)" }
+            "$exe works"
+          }
+          # Without Qt and the build tools on the path, as on anybody's computer.
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          Expand-Archive dist/*-portable.zip build/portable
+          Check (Resolve-Path build/portable/textools.exe).Path
+          "b`na" | & build/portable/textools-cli.exe sort-lines
+          Run-Setup "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
+          $exe = "$env:LOCALAPPDATA\Programs\Textools\textools.exe"
+          Check $exe
+          # The update: started while the program still runs, which then closes.
+          $p = Start-Process $exe -PassThru
+          Start-Sleep 5
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          New-Item -ItemType Directory -Force build/smoke | Out-Null
+          $bmp.Save("$PWD/build/smoke/desktop.png")
+          $before = (Get-Item $exe).CreationTime
+          Start-Job { param($i) Start-Sleep 4; (Get-Process -Id $i).CloseMainWindow() } -ArgumentList $p.Id | Out-Null
+          Run-Setup "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/UPDATE=1"
+          Start-Sleep 5
+          $again = Get-Process textools -ErrorAction SilentlyContinue
+          if (-not $again) { throw "the program didn't start again after the update" }
+          if ($again.Id -contains $p.Id) { throw "the old program is still running" }
+          "started again after the update"
+          $again | Stop-Process
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows
+          path: |
+            dist/*
+            build/smoke
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          test "$v" = "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          awk -v v="$v" '$0 ~ "^## " {on = $2 == v; next} on' CHANGELOG.md > notes.md
+          test -s notes.md
+          gh release create "$GITHUB_REF_NAME" --title "Textools $v" --notes-file notes.md \
+            files/linux/textools_${v}_amd64.deb files/linux/Textools-$v-x86_64.AppImage \
+            files/windows/dist/Textools-$v-setup.exe files/windows/dist/Textools-$v-windows-portable.zip

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Textools
+GenericName=Text tools
+Comment=Text tools and an editor for files of any size
+Exec=textools %F
+Icon=textools
+Terminal=false
+Categories=Utility;TextEditor;
+Keywords=text;sort;replace;case;duplicate;lines;csv;log;diff;
+MimeType=text/plain;text/csv;text/x-log;text/tab-separated-values;application/x-zerosize;
+StartupNotify=true
+StartupWMClass=textools

@@ -26,7 +26,7 @@ bool Updater::newer(const QString &a, const QString &b) {
 QString Updater::assetEnd() {
 #ifdef Q_OS_WIN
     // The portable copy has no uninstaller beside it.
-    return QFile::exists(QCoreApplication::applicationDirPath() + "/uninstall.exe") ? "-setup.exe" : QString();
+    return QFile::exists(QCoreApplication::applicationDirPath() + "/unins000.exe") ? "-setup.exe" : QString();
 #else
     if (!qEnvironmentVariable("APPIMAGE").isEmpty())
         return "-x86_64.AppImage";
@@ -137,16 +137,13 @@ void Updater::cancel() {
 void Updater::finish(const QString &file) {
 #ifdef Q_OS_WIN
     // The installer waits until this program is closed, then starts the new one.
-    if (QProcess::startDetached(file, {"/S", "/UPDATE"}))
-        emit quitWanted();
-    else
-        emit failed(tr("The installer couldn't be started."));
+    emit ready(file, {"/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/UPDATE=1"});
 #else
     const QString app = qEnvironmentVariable("APPIMAGE");
     if (!app.isEmpty()) {
         QFile::setPermissions(file, QFile::permissions(app) | QFile::ExeOwner | QFile::ReadOwner);
         if (::rename(QFile::encodeName(file).constData(), QFile::encodeName(app).constData()) == 0)
-            emit installed(true);
+            emit installed();
         else
             emit failed(tr("%1 couldn't be replaced.").arg(app));
         return;
@@ -163,13 +160,13 @@ void Updater::finish(const QString &file) {
         p->deleteLater();
         QFile::remove(file);
         if (code == 0)
-            emit installed(true);
+            emit installed();
         else if (code == 126 || code == 127)
             emit failed(tr("The update was not installed because it wasn't allowed."));
         else
             emit failed(tr("The update couldn't be installed: %1").arg(out.section('\n', -1)));
     });
     p->setProcessChannelMode(QProcess::MergedChannels);
-    p->start("pkexec", {"/usr/bin/apt-get", "install", "-y", "--allow-downgrades", file});
+    p->start("pkexec", {"/usr/bin/apt-get", "install", "-y", file});
 #endif
 }
