@@ -82,6 +82,9 @@ jobs:
           printf 'b\na\n' | textools-cli sort-lines
           QT_QPA_PLATFORM=offscreen textools --check
           QT_QPA_PLATFORM=xcb xvfb-run -a textools --check
+          # Under GNOME, Qt takes its looks from GTK.
+          apt-get install -yqq --no-install-recommends libgtk-3-0 >/dev/null
+          XDG_CURRENT_DESKTOP=GNOME QT_QPA_PLATFORM=xcb xvfb-run -a textools --check
           T
           bad=
           for i in ubuntu:22.04 ubuntu:24.04 debian:12 debian:13; do

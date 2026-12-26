@@ -5,6 +5,7 @@
 #include "store.h"
 #include <QApplication>
 #include <QFileInfo>
+#include <QFontInfo>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QSettings>
@@ -35,8 +36,10 @@ static int check(QApplication &app) {
     QTimer::singleShot(500, &w, [&] { w.toolPanel()->start(); });
     QTimer::singleShot(1500, &w, [&] {
         const Text t = w.page()->ed->text();
-        code = t.read(0, 100) == "apple\npear\n" && !w.grab().isNull() ? 0 : 1;
-        printf("Textools %s on %s, Qt %s: %s\n", qPrintable(engine::version()), qPrintable(QGuiApplication::platformName()), qVersion(), code ? "FAILED" : "works");
+        const bool font = !QFontInfo(app.font()).fixedPitch();
+        code = t.read(0, 100) == "apple\npear\n" && !w.grab().isNull() && font ? 0 : 1;
+        printf("Textools %s on %s, Qt %s: %s%s\n", qPrintable(engine::version()), qPrintable(QGuiApplication::platformName()), qVersion(),
+               code ? "FAILED" : "works", font ? "" : ", fixed-width font in the window");
         fflush(stdout);
         for (Page *p : w.pages())
             p->ed->setDoc({});
