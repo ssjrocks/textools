@@ -29,7 +29,7 @@ add_library(ui STATIC
 target_include_directories(ui PUBLIC src)
 target_link_libraries(ui PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network ${ENGINE})
 if(WIN32)
-  target_link_libraries(ui PUBLIC ws2_32 userenv ntdll bcrypt advapi32 kernel32)
+  target_link_libraries(ui PUBLIC ws2_32 userenv ntdll bcrypt advapi32 kernel32 synchronization)
 else()
   target_link_libraries(ui PUBLIC pthread dl m)
 endif()
