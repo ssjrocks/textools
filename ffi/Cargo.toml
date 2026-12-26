@@ -1,0 +1,16 @@
+[package]
+name = "textools-ffi"
+description = "C interface to the Textools engine, used by the desktop window"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "textools"
+crate-type = ["staticlib"]
+
+[dependencies]
+textools-engine = { path = "../engine" }
+serde_json = { workspace = true }

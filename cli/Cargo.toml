@@ -1,0 +1,17 @@
+[package]
+name = "textools-cli"
+description = "Every Textools tool on the command line, for files of any size"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "textools-cli"
+path = "src/main.rs"
+
+[dependencies]
+textools-engine = { path = "../engine" }
+serde_json = { workspace = true }
+ctrlc = { version = "3", features = ["termination"] }

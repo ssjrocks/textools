@@ -1,0 +1,27 @@
+[workspace]
+resolver = "2"
+members = ["engine", "cli", "ffi"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+repository = "https://github.com/ssjrocks/textools"
+
+[workspace.dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+panic = "unwind"
+debug = "line-tables-only"
+strip = "none"
+
+# Tests run the heavy paths, so keep them quick.
+[profile.dev]
+opt-level = 1
+[profile.dev.package."*"]
+opt-level = 3
