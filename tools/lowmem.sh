@@ -23,12 +23,13 @@ P
 [ -s $d/one.txt ] || tr '\n' ' ' < $d/words.txt > $d/one.txt
 run() {
   local f=$1; shift
-  local s=$(date +%s%N) r
-  systemd-run --user --scope --quiet -p MemoryMax=$cap -p MemorySwapMax=0 -- nice -n 10 "$cli" "$@" -q -o $d/out.$BASHPID > $d/log.$BASHPID 2>&1
+  local s=$(date +%s%N) r id=$BASHPID # differs in subshells
+  systemd-run --user --scope --quiet -p MemoryMax=$cap -p MemorySwapMax=0 -- nice -n 10 "$cli" "$@" -q -o $d/out.$id > $d/log.$id 2>&1
   r=$?
-  rm -f $d/out.$BASHPID*
-  printf '%s %5.1f s  %s\n' "$([ $r = 0 ] && echo ok || echo "FAILED($r) $(tail -1 $d/log.$BASHPID)")" "$(echo "($(date +%s%N)-$s)/1000000000" | bc -l)" "$(basename "$f"): $*"
-  rm -f $d/log.$BASHPID
+  # Wildcards are off here, so find does it.
+  find $d -maxdepth 1 \( -name "out*.$id" -o -name ".out*.$id.*" \) -delete
+  printf '%s %5.1f s  %s\n' "$([ $r = 0 ] && echo ok || echo "FAILED($r) $(tail -1 $d/log.$id)")" "$(echo "($(date +%s%N)-$s)/1000000000" | bc -l)" "$(basename "$f"): $*"
+  rm -f $d/log.$id
 }
 export -f run; export d cap cli
 for f in words one; do
