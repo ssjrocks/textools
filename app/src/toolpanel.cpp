@@ -494,12 +494,22 @@ void ToolPanel::preview() {
                 t = t.slice(0, e);
                 cut = true;
             }
+            // Some results grow so fast that a few lines have to do.
+            if (tool() == "combinations" || tool() == "permutations" || tool() == "line-combinations") {
+                const QByteArray b = t.read(0, t.size());
+                qsizetype e = -1;
+                for (int i = 0; i < 6 && (e = b.indexOf('\n', e + 1)) >= 0; ++i) {}
+                if (e >= 0 && e + 1 < b.size()) {
+                    t = t.slice(0, quint64(e));
+                    cut = true;
+                }
+            }
             in << t;
         }
         // Repeating and combining grow fast.
-        for (const char *k : {"times", "rows"})
-            if (o.contains(k) && o[k].toInteger() > 20) {
-                o[k] = 20;
+        for (const auto &[k, most] : {std::pair{"times", 20}, {"rows", 20}, {"size", 4}})
+            if (o.contains(k) && o[k].toInteger() > most) {
+                o[k] = most;
                 cut = true;
             }
     }

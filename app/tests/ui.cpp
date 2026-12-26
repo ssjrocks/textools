@@ -207,6 +207,25 @@ private slots:
         }
         QCOMPARE(n, engine::catalog().size());
     }
+    // Looking at a tool must not set off a flood.
+    void previewStaysSmall() {
+        QByteArray b;
+        for (int i = 0; i < 3000; ++i)
+            b += "item " + QByteArray::number(i) + '\n';
+        ed()->setDoc(Text(b));
+        w->newPage(Text(b), "Other");
+        for (const char *id : {"combinations", "permutations", "line-combinations", "repeat-text"}) {
+            w->showTool(id);
+            for (const char *k : {"size", "times", "rows"})
+                w->toolPanel()->setOption(k, 1000);
+            QTest::qWait(200);
+            QPlainTextEdit *box = nullptr;
+            for (auto *x : w->toolPanel()->findChildren<QPlainTextEdit *>())
+                if (x->isReadOnly())
+                    box = x;
+            QTRY_VERIFY2_WITH_TIMEOUT(box->toPlainText().contains("item 0"), qPrintable(QString(id) + ": " + box->toPlainText().left(200)), 1000);
+        }
+    }
     void toolOnText() {
         ed()->insertText("b\na\nc");
         use("sort-lines");
