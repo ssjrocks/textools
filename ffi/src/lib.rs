@@ -10,7 +10,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 use textools_engine::diff::{Diff, Row};
 use textools_engine::doc::{part_at, Doc, Edit};
-use textools_engine::find::{count_all, matches_in, search, search_back, Matcher, Query};
+use textools_engine::find::{count_all, matches_in, search, search_back, Matcher, Query, Template};
 use textools_engine::pipe::{ensure_index, guard};
 use textools_engine::save::{self, Plan};
 use textools_engine::store::Source;
@@ -389,6 +389,22 @@ fn work(ctx: &Ctx, v: &Value, t: Vec<Tree>) -> Result<Done> {
                 Some((a, b)) => json!({"found": true, "a": a, "b": b, "wrapped": wrapped}),
                 None => json!({"found": false}),
             })
+        }
+        "replace-one" => {
+            // Write the replacement for one match, with a look at the text around it.
+            let (q, t) = (query(&v["query"]), &t[0]);
+            let m = Matcher::new(&q)?;
+            let with = v["with"].as_str().unwrap_or("");
+            let rep = match &m.regex {
+                Some(re) if q.regex => Template::parse(with, re),
+                _ => Template::Plain(with.as_bytes().to_vec()),
+            };
+            let (a, b) = (v["a"].as_u64().unwrap_or(0), v["b"].as_u64().unwrap_or(0));
+            let from = t.rfind_nl(a, 1 << 20)?.map_or(a.saturating_sub(1 << 20), |p| p + 1);
+            let hay = t.read(from, b + 4096)?;
+            let mut out = Vec::new();
+            rep.expand(&m, &hay, (a - from) as usize, &mut out);
+            Ok(Done { info: json!({}), texts: vec![Tree::from_bytes(out)], diff: None })
         }
         x => Err(Error::Msg(format!("Unknown job {x}"))),
     }

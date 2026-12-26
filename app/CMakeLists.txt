@@ -1,0 +1,55 @@
+cmake_minimum_required(VERSION 3.21)
+file(STRINGS ../Cargo.toml _v REGEX "^version = ")
+string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" TEXTOOLS_VERSION "${_v}")
+project(textools VERSION ${TEXTOOLS_VERSION} LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Widgets Network)
+
+# The engine is built by cargo beforehand (cargo build --release).
+set(ENGINE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../target/release" CACHE PATH "Folder with the engine library")
+if(WIN32)
+  set(ENGINE "${ENGINE_DIR}/textools.lib")
+else()
+  set(ENGINE "${ENGINE_DIR}/libtextools.a")
+endif()
+
+add_library(ui STATIC
+  src/engine.cpp src/engine.h src/theme.cpp src/theme.h src/editor.cpp src/editor.h
+  src/findbar.cpp src/findbar.h src/toollist.cpp src/toollist.h src/toolpanel.cpp src/toolpanel.h
+  src/diffview.cpp src/diffview.h src/tally.cpp src/tally.h src/settings.cpp src/settings.h
+  src/updater.cpp src/updater.h src/log.cpp src/log.h src/mainwindow.cpp src/mainwindow.h)
+target_include_directories(ui PUBLIC src)
+target_link_libraries(ui PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network ${ENGINE})
+if(WIN32)
+  target_link_libraries(ui PUBLIC ws2_32 userenv ntdll bcrypt advapi32 kernel32)
+else()
+  target_link_libraries(ui PUBLIC pthread dl m)
+endif()
+if(MSVC)
+  target_compile_options(ui PUBLIC /W3 /utf-8)
+else()
+  target_compile_options(ui PUBLIC -Wall -Wextra)
+endif()
+
+add_executable(textools WIN32 src/main.cpp res/app.qrc)
+if(WIN32)
+  target_sources(textools PRIVATE res/app.rc)
+endif()
+target_link_libraries(textools PRIVATE ui)
+
+option(TESTS "Build the window tests" OFF)
+if(TESTS)
+  find_package(Qt6 REQUIRED COMPONENTS Test)
+  add_executable(ui-test tests/ui.cpp res/app.qrc)
+  target_link_libraries(ui-test PRIVATE ui Qt6::Test)
+  add_executable(ui-shots tests/shots.cpp res/app.qrc)
+  target_link_libraries(ui-shots PRIVATE ui Qt6::Test)
+endif()
