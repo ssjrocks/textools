@@ -1,5 +1,9 @@
 # Changes
 
+## Next
+
+- An empty text shows its line number
+
 ## 1.0.1
 
 - Linux: the list of tools uses the normal font under GNOME instead of a fixed-width one

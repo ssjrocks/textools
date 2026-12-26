@@ -345,7 +345,7 @@ impl Tree {
     }
     /// Newlines before `off`.
     pub fn newlines_before(&self, off: u64) -> Option<u64> {
-        let mut n = self.0.as_deref()?;
+        let Some(mut n) = self.0.as_deref() else { return Some(0) };
         let mut off = off.min(n.len);
         let mut c = 0;
         loop {

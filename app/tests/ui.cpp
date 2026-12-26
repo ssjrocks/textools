@@ -106,6 +106,7 @@ private slots:
     void cleanup() { w.reset(); }
 
     void typing() {
+        QCOMPARE(ed()->lineOfCursor(), 0); // line 1, also without any text
         Editor *e = ed();
         QTest::keyClicks(e, "hello wurld");
         QTest::keyClick(e, Qt::Key_Return);

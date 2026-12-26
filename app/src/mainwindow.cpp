@@ -793,7 +793,7 @@ void MainWindow::updateStatus() {
     const Sel s = p->ed->selection();
     const qint64 l = p->ed->lineOfCursor(), c = p->ed->columnOfCursor(), n = t.newlines();
     where->setText(tr("Line %1, column %2").arg(l < 0 ? "…" : engine::number(quint64(l) + 1), c < 0 ? "…" : engine::number(quint64(c) + 1)));
-    amount->setText(s.empty() ? tr("%1, %2 lines").arg(engine::size(t.size()), n < 0 ? "…" : engine::number(quint64(n) + 1)) : tr("%1 selected").arg(engine::size(s.size())));
+    amount->setText(s.empty() ? (n ? tr("%1, %2 lines") : tr("%1, %2 line")).arg(engine::size(t.size()), n < 0 ? "…" : engine::number(quint64(n) + 1)) : tr("%1 selected").arg(engine::size(s.size())));
     enc->setText(p->encoding + (p->bom ? tr(" with BOM") : QString()));
     ends->setText(p->ed->eol().size() == 2 ? tr("Windows (CRLF)") : tr("Unix (LF)"));
 }
