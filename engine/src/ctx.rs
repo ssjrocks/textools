@@ -95,9 +95,11 @@ impl Ctx {
             .threads
             .unwrap_or_else(|| std::thread::available_parallelism().map_or(4, |n| n.get()))
             .clamp(1, 256);
+        let free = crate::sys::available_memory();
+        crate::sys::pace_for(free);
         let mem = c
             .mem_limit
-            .unwrap_or_else(|| (crate::sys::available_memory() / 2).min(64 * GIB))
+            .unwrap_or_else(|| (free / 2).min(64 * GIB))
             .max(16 * MIB);
         Self::with(mem, threads)
     }

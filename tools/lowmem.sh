@@ -73,3 +73,5 @@ done > $d/list
 [ -s $d/rev.txt ] || "$cli" find-replace $d/words.txt --find "77 " --replace "78 " -q -o $d/rev.txt
 xargs -P ${JOBS:-8} -d '\n' -I{} bash -c 'set -f; l="{}"; f=${l%% *}; a=${l#* }; run $d/$f.txt ${a//@/$d/$f.txt}' < $d/list | sort > $d/result
 grep -c ^ok $d/result; grep -v ^ok $d/result; echo slowest:; sort -k2 -n -r $d/result | head -${TOP:-8}
+echo "$(grep -c ^ok $d/result) of $(wc -l < $d/list) ok"
+! grep -qv ^ok $d/result

@@ -218,7 +218,95 @@ pub fn read_exact_at(f: &File, mut buf: &mut [u8], mut off: u64) -> io::Result<(
     Ok(())
 }
 
-pub fn write_all_at(f: &File, mut buf: &[u8], mut off: u64) -> io::Result<()> {
+/// What has been written stays in memory until the disk has it, and a disk slower than the program lets
+/// that pile up until a small system or a container runs out of memory. So with more than `most` bytes
+/// under way, writing waits for the oldest of them. (Windows does this by itself.)
+#[cfg(target_os = "linux")]
+mod pace {
+    use std::collections::VecDeque;
+    use std::fs::File;
+    use std::os::fd::{AsRawFd, RawFd};
+    use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+    use std::sync::Mutex;
+
+    pub static MOST: AtomicU64 = AtomicU64::new(32 << 20);
+    const PIECE: u64 = 4 << 20;
+
+    // The number of a file closed since then may belong to another file. That does no harm: the calls
+    // below only make the system write earlier what it has to write anyway.
+    struct Piece {
+        fd: RawFd,
+        off: u64,
+        len: u64,
+    }
+    struct Queue {
+        fresh: VecDeque<Piece>,
+        started: VecDeque<Piece>,
+        fresh_len: u64,
+        len: u64,
+    }
+    static QUEUE: Mutex<Queue> =
+        Mutex::new(Queue { fresh: VecDeque::new(), started: VecDeque::new(), fresh_len: 0, len: 0 });
+
+    fn sync(p: &Piece, flags: libc::c_uint) {
+        // SAFETY: takes numbers only. It can't change what is in a file, and errors come up again when
+        // the file is synced or read.
+        unsafe {
+            libc::sync_file_range(p.fd, p.off as i64, p.len as i64, flags);
+        }
+    }
+
+    pub fn wrote(f: &File, off: u64, len: u64) {
+        let fd = f.as_raw_fd();
+        let most = MOST.load(Relaxed);
+        let (mut start, mut wait) = (Vec::new(), Vec::new());
+        {
+            let mut q = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
+            let q = &mut *q;
+            q.len += len;
+            q.fresh_len += len;
+            match q.fresh.back_mut() {
+                Some(p) if p.fd == fd && p.off + p.len == off && p.len + len <= PIECE => p.len += len,
+                _ => q.fresh.push_back(Piece { fd, off, len }),
+            }
+            // The disk gets the older half; the newer half may still be thrown away unwritten.
+            while q.fresh_len > most / 2 {
+                let Some(p) = q.fresh.pop_front() else { break };
+                q.fresh_len -= p.len;
+                start.push(Piece { ..p });
+                q.started.push_back(p);
+            }
+            while q.len > most {
+                let Some(p) = q.started.pop_front() else { break };
+                q.len -= p.len;
+                wait.push(p);
+            }
+        }
+        for p in start {
+            sync(&p, libc::SYNC_FILE_RANGE_WRITE);
+        }
+        for p in wait {
+            sync(&p, libc::SYNC_FILE_RANGE_WAIT_BEFORE | libc::SYNC_FILE_RANGE_WRITE | libc::SYNC_FILE_RANGE_WAIT_AFTER);
+        }
+    }
+}
+
+/// How much written data may wait for the disk, given the memory there is.
+pub fn pace_for(available: u64) {
+    #[cfg(target_os = "linux")]
+    pace::MOST.store((available / 8).max(8 << 20), std::sync::atomic::Ordering::Relaxed);
+    #[cfg(not(target_os = "linux"))]
+    let _ = available;
+}
+
+pub fn write_all_at(f: &File, buf: &[u8], off: u64) -> io::Result<()> {
+    write_all(f, buf, off)?;
+    #[cfg(target_os = "linux")]
+    pace::wrote(f, off, buf.len() as u64);
+    Ok(())
+}
+
+fn write_all(f: &File, mut buf: &[u8], mut off: u64) -> io::Result<()> {
     while !buf.is_empty() {
         #[cfg(unix)]
         let r = std::os::unix::fs::FileExt::write_at(f, buf, off);

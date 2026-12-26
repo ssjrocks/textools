@@ -52,6 +52,8 @@ jobs:
             ~/.cargo/registry
             target
           key: linux-${{ env.QT }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+      - name: Little memory and a slow disk
+        run: tools/slowdisk.sh
       - name: Window tests
         run: |
           export LD_LIBRARY_PATH=$HOME/Qt/$QT/gcc_64/lib QT_PLUGIN_PATH=$HOME/Qt/$QT/gcc_64/plugins
