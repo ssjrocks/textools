@@ -331,6 +331,55 @@ private slots:
         QCOMPARE(load(p), QByteArray("café € naïve\nü日"));
         QVERIFY2(asked.contains("1 char"), qPrintable(asked));
     }
+    // Saving where a second copy doesn't fit. tools/fulldisk.sh runs this on a disk of 100 MB.
+    void fullDisk() {
+        const QString d = qEnvironmentVariable("TEXTOOLS_SMALL_DISK");
+        if (d.isEmpty())
+            QSKIP("needs a small disk, see tools/fulldisk.sh");
+        QByteArray b;
+        for (int i = 0; b.size() < 60'000'000; ++i)
+            b += "line " + QByteArray::number(i) + " with some words\n";
+        const QString p = d + "/big.txt";
+        {
+            QFile f(p);
+            QVERIFY(f.open(QIODevice::WriteOnly) && f.write(b) == b.size());
+        }
+        w->openFiles({p});
+        idle();
+        ed()->insertText("a new first line\n");
+        Page *first = w->page();
+        // Another tab with a piece of the same file is in the way.
+        w->newPage(ed()->text().slice(1000, 40'000'000), "Piece");
+        QTabWidget *tabs = w->findChild<QTabWidget *>();
+        tabs->setCurrentWidget(first);
+        trigger("&Save");
+        idle();
+        QVERIFY(first->notice->isVisible());
+        QVERIFY2(first->notice->label->text().contains("Piece"), qPrintable(first->notice->label->text()));
+        tabs->setCurrentIndex(1);
+        answer("Discard");
+        trigger("&Close tab");
+        QTRY_COMPARE(w->pages().size(), 1);
+        asked.clear();
+        answer("Cancel");
+        trigger("&Save");
+        idle();
+        QTRY_VERIFY(asked.contains("room"));
+        QCOMPARE(load(p), b); // nothing done without a yes
+        answer("Write into the file");
+        trigger("&Save");
+        QTRY_VERIFY_WITH_TIMEOUT(!ed()->doc().modified(), 20000);
+        idle();
+        QVERIFY(load(p) == "a new first line\n" + b);
+        QVERIFY(text() == "a new first line\n" + b);
+        QVERIFY(!ed()->doc().canUndo());
+        QTRY_COMPARE(ed()->text().newlines(), b.count('\n') + 1);
+        // And the text can still be worked with.
+        use("convert-case", {{"style", "upper"}});
+        QVERIFY(text().startsWith("A NEW FIRST LINE\nLINE 0 WITH"));
+        ed()->undo();
+        QVERIFY(text().startsWith("a new first line\nline 0 with"));
+    }
     void openFails() {
         w->openFiles({dir.filePath("missing.txt")});
         idle();

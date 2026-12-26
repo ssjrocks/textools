@@ -16,6 +16,7 @@ public:
     void open(bool replace);
     void find(bool back);
     void close();
+    void stop(); // whatever is searching or counting
     QJsonObject query() const;
 signals:
     void replaceAll(const QJsonObject &options);

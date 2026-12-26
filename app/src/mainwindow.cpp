@@ -452,6 +452,10 @@ void MainWindow::openFiles(const QStringList &paths) {
     }
 }
 Page *MainWindow::openFile(const QString &path, const QString &encoding, Page *into) {
+    if (into && into->busy()) {
+        say(tr("Something is still working on this text."));
+        return into;
+    }
     Page *p = into ? into : page();
     if (!into && (!p || !p->blank()))
         p = newPage();
@@ -528,6 +532,11 @@ void MainWindow::save(Page *p, bool as, std::function<void()> then) {
 void MainWindow::write(Page *p, const QString &path, const QString &e, bool bom, bool lost, bool inPlace, std::function<void()> then) {
     const Text t = p->ed->text();
     p->ed->setLocked(true);
+    if (inPlace) {
+        // Nothing may read the file while it changes.
+        p->counting.reset();
+        find->stop();
+    }
     p->saving = std::make_unique<Job>(QJsonObject{{"job", "save"}, {"path", path}, {"encoding", e}, {"bom", bom}, {"allow_lost", lost}, {"allow_in_place", inPlace}}, QList<Text>{t}, nullptr);
     slow.start();
     connect(p->saving.get(), &Job::finished, p, [=, this] {
@@ -559,12 +568,20 @@ void MainWindow::write(Page *p, const QString &path, const QString &e, bool bom,
             for (Page *o : pages())
                 if (o != p && o->ed->text().uses(path))
                     others << o->name();
+            for (int i = 0; i < tabs->count(); ++i)
+                if (auto *d = qobject_cast<DiffView *>(tabs->widget(i)); d && d->uses(path))
+                    others << tabs->tabText(i);
+            if (job) {
+                closing = false;
+                p->notice->tell(tr("There is no room for a second copy, so the file itself has to be changed. Save again when the running tool has finished."), {{tr("OK"), {}}});
+                return;
+            }
             if (!others.isEmpty()) {
                 closing = false;
                 p->notice->tell(tr("There is no room for a second copy, so the file itself has to be changed. Close these tabs first, they still read from it: %1").arg(others.join(", ")), {{tr("OK"), {}}});
                 return;
             }
-            QMessageBox m(QMessageBox::Warning, tr("Save"), tr("There isn't enough room on this disk for a second copy of the file.\n\nTextools can write the changes straight into it instead (%1 to write). It can't be cancelled, a power cut meanwhile would damage the file, and undo starts afresh.").arg(engine::size(quint64(r["moved"].toInteger() + r["written"].toInteger()))), QMessageBox::Cancel, this);
+            QMessageBox m(QMessageBox::Warning, tr("Save"), tr("There isn't enough room on this disk for a second copy of the file.\n\nTextools can write the changes straight into it instead (%1 to write). It can't be cancelled, a power cut meanwhile would damage the file, and undo starts afresh in all tabs.").arg(engine::size(quint64(r["moved"].toInteger() + r["written"].toInteger()))), QMessageBox::Cancel, this);
             const auto *go = m.addButton(tr("Write into the file"), QMessageBox::AcceptRole);
             m.exec();
             if (m.clickedButton() == go)
@@ -574,8 +591,10 @@ void MainWindow::write(Page *p, const QString &path, const QString &e, bool bom,
             return;
         }
         if (r["in_place"].toBool()) {
+            // Whatever still points into the old content of the file is worthless now.
             Editor::forgetClip(path);
-            p->ed->doc().forgetHistory();
+            for (Page *o : pages())
+                o->ed->doc().forgetHistory();
         }
         const QList<Text> now = j->texts();
         const bool same = p->ed->text().sameAs(t);
@@ -587,6 +606,7 @@ void MainWindow::write(Page *p, const QString &path, const QString &e, bool bom,
         p->notice->hide();
         if (same)
             p->ed->refresh();
+        count(p);
         remember(path);
         updateTitles();
         updateActions();

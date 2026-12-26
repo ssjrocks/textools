@@ -123,10 +123,14 @@ void FindBar::open(bool replace) {
     what->selectAll();
     changed();
 }
-void FindBar::close() {
+void FindBar::stop() {
     searching.reset();
     counting.reset();
+    replacing.reset();
     later.stop();
+}
+void FindBar::close() {
+    stop();
     hide();
     if (ed) {
         ed->setMatcher(nullptr);

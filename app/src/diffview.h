@@ -11,6 +11,7 @@ public:
     void setInline(bool on);
     void setAreaFont(const QFont &f);
     void jump(bool back);
+    bool uses(const QString &path) const { return a.uses(path) || b.uses(path); }
 
 protected:
     void paintEvent(QPaintEvent *) override;
@@ -36,5 +37,6 @@ class DiffView : public QWidget {
 public:
     DiffView(std::shared_ptr<Diff> d, const Text &a, const Text &b, const QString &an, const QString &bn, const QJsonObject &counts, QWidget *parent = nullptr);
     void setAreaFont(const QFont &f) { area->setAreaFont(f); }
+    bool uses(const QString &path) const { return area->uses(path); }
     DiffArea *area;
 };
