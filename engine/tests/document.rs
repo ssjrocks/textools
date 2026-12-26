@@ -222,3 +222,36 @@ fn parts_of_long_lines() {
         assert!(e.end == t.len(), "{e:?} of {}", t.len());
     }
 }
+
+/// Small reads must not queue behind a scan of the same file, or the window stalls while lines are counted.
+#[test]
+fn small_reads_during_a_scan() {
+    let dir = Dir::new("scan");
+    let p = dir.0.join("big.txt");
+    std::fs::write(&p, b"some words on a line\n".repeat(400_000)).unwrap();
+    let s = Source::open(&p).unwrap();
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    let mut took: Vec<u128> = Vec::new();
+    std::thread::scope(|t| {
+        for _ in 0..4 {
+            t.spawn(|| {
+                let mut b = vec![0; 4 << 20];
+                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                    s.read_at(0, &mut b).unwrap();
+                }
+            });
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        for i in 0..300 {
+            let mut b = [0; 21];
+            let from = std::time::Instant::now();
+            s.read_at(i * 21, &mut b).unwrap();
+            took.push(from.elapsed().as_micros());
+            assert_eq!(&b, b"some words on a line\n");
+        }
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    });
+    took.sort();
+    println!("median {} us, 90 % {} us", took[150], took[270]);
+    assert!(took[150] < 300, "small reads wait for the scan: {} us", took[150]);
+}

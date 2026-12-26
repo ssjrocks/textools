@@ -193,6 +193,56 @@ pub fn temp_file() -> io::Result<File> {
     Err(io::Error::other("could not create a working file"))
 }
 
+/// A file that several threads read at once. Windows lets reads through one handle wait for each other, so
+/// that counting lines in the background would hold up the window by milliseconds per read. There every
+/// reader gets a handle of its own.
+pub struct Shared {
+    file: File,
+    #[cfg(windows)]
+    idle: std::sync::Mutex<Vec<File>>,
+}
+
+impl Shared {
+    pub fn new(file: File) -> Self {
+        Shared {
+            file,
+            #[cfg(windows)]
+            idle: Default::default(),
+        }
+    }
+    /// For everything but reading.
+    pub fn file(&self) -> &File {
+        &self.file
+    }
+    #[cfg(not(windows))]
+    pub fn read_exact_at(&self, buf: &mut [u8], off: u64) -> io::Result<()> {
+        read_exact_at(&self.file, buf, off)
+    }
+    #[cfg(windows)]
+    pub fn read_exact_at(&self, buf: &mut [u8], off: u64) -> io::Result<()> {
+        let idle = self.idle.lock().unwrap_or_else(|e| e.into_inner()).pop();
+        let Some(f) = idle.or_else(|| reopen(&self.file)) else {
+            return read_exact_at(&self.file, buf, off);
+        };
+        let r = read_exact_at(&f, buf, off);
+        self.idle.lock().unwrap_or_else(|e| e.into_inner()).push(f);
+        r
+    }
+}
+
+/// Another handle for the same file, also when its name is gone or now means another file.
+#[cfg(windows)]
+fn reopen(f: &File) -> Option<File> {
+    use std::os::windows::io::{AsRawHandle, FromRawHandle};
+    use windows_sys::Win32::Foundation::{GENERIC_READ, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::Storage::FileSystem::ReOpenFile;
+    // SAFETY: the handle is open for as long as `f` is borrowed; the new one is owned by the result alone.
+    unsafe {
+        let h = ReOpenFile(f.as_raw_handle(), GENERIC_READ, 0x7, 0);
+        (h != INVALID_HANDLE_VALUE).then(|| File::from_raw_handle(h))
+    }
+}
+
 /// Read exactly `buf.len()` bytes at `off` without moving a shared file position.
 pub fn read_exact_at(f: &File, mut buf: &mut [u8], mut off: u64) -> io::Result<()> {
     while !buf.is_empty() {

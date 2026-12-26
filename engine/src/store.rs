@@ -60,7 +60,7 @@ enum Kind {
     Mem(Vec<u8>),
     /// Text typed into the editor: only ever appended to.
     Add(RwLock<Vec<u8>>),
-    File(File),
+    File(sys::Shared),
 }
 
 pub struct Source {
@@ -97,7 +97,7 @@ impl Source {
             return Err(Error::Msg(format!("{name} is not a regular file")));
         }
         Ok(Arc::new(Source {
-            kind: Kind::File(f),
+            kind: Kind::File(sys::Shared::new(f)),
             len: m.len(),
             index: LineIndex::new(m.len()),
             path: Some(path.to_path_buf()),
@@ -111,7 +111,7 @@ impl Source {
         let m = f.metadata().ok();
         let len = m.as_ref().map_or(0, |m| m.len());
         Arc::new(Source {
-            kind: Kind::File(f),
+            kind: Kind::File(sys::Shared::new(f)),
             len,
             index,
             path: Some(path.to_path_buf()),
@@ -172,7 +172,7 @@ impl Source {
     /// Has the file on disk been changed by another program since it was opened?
     pub fn changed_on_disk(&self) -> bool {
         match (&self.kind, &self.stamp) {
-            (Kind::File(f), Some((len, time))) => match f.metadata() {
+            (Kind::File(f), Some((len, time))) => match f.file().metadata() {
                 Ok(m) => m.len() != *len || m.modified().ok() != *time,
                 Err(_) => true,
             },
@@ -191,7 +191,7 @@ impl Source {
                 buf.copy_from_slice(&v[off as usize..off as usize + buf.len()]);
                 Ok(())
             }
-            Kind::File(f) => sys::read_exact_at(f, buf, off).map_err(|e| {
+            Kind::File(f) => f.read_exact_at(buf, off).map_err(|e| {
                 let what = self.path.as_ref().map_or("working file".into(), |p| p.display().to_string());
                 io_err(&format!("Can't read {what}"), &e)
             }),
@@ -475,9 +475,9 @@ impl Spill {
     pub fn finish(self, index: LineIndex) -> Arc<Source> {
         index.complete.store(true, Release);
         let kind = match self.file {
-            Some(f) => Kind::File(Arc::try_unwrap(f).unwrap_or_else(|f| {
+            Some(f) => Kind::File(sys::Shared::new(Arc::try_unwrap(f).unwrap_or_else(|f| {
                 f.try_clone().expect("duplicate the working file handle")
-            })),
+            }))),
             None => {
                 let mut m = self.mem;
                 m.shrink_to_fit();
