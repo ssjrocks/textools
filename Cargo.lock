@@ -683,7 +683,7 @@ dependencies = [
 
 [[package]]
 name = "textools-cli"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "ctrlc",
  "serde_json",
@@ -692,7 +692,7 @@ dependencies = [
 
 [[package]]
 name = "textools-engine"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "argon2",
  "chacha20poly1305",
@@ -715,7 +715,7 @@ dependencies = [
 
 [[package]]
 name = "textools-ffi"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "serde_json",
  "textools-engine",

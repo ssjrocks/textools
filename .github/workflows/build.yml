@@ -230,6 +230,7 @@ jobs:
           test "$v" = "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
           awk -v v="$v" '$0 ~ "^## " {on = $2 == v; next} on' CHANGELOG.md > notes.md
           test -s notes.md
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then echo "already published"; exit 0; fi
           gh release create "$GITHUB_REF_NAME" --title "Textools $v" --notes-file notes.md \
             files/linux/textools_${v}_amd64.deb files/linux/Textools-$v-x86_64.AppImage \
             files/windows/dist/Textools-$v-setup.exe files/windows/dist/Textools-$v-windows-portable.zip

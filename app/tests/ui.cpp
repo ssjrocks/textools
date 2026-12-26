@@ -5,6 +5,7 @@
 #include "mainwindow.h"
 #include "store.h"
 #include "tally.h"
+#include "theme.h"
 #include "updater.h"
 #include <QAction>
 #include <QCheckBox>
@@ -15,6 +16,7 @@
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPlainTextEdit>
+#include <QFontDatabase>
 #include <QLockFile>
 #include <QProcess>
 #include <QPushButton>
@@ -25,6 +27,7 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
+#include <QTreeWidget>
 #include <QSignalSpy>
 #include <QTest>
 #include <QToolButton>
@@ -382,6 +385,17 @@ private slots:
         QVERIFY(text().startsWith("A NEW FIRST LINE\nLINE 0 WITH"));
         ed()->undo();
         QVERIFY(text().startsWith("a new first line\nline 0 with"));
+    }
+    // Qt 6.8 under GNOME hands out a fixed-width font for lists.
+    void listFont() {
+        w.reset();
+        QApplication::setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont), "QAbstractItemView");
+        applyTheme(*qApp, "system"); // as the program does before it makes its window
+        w = std::make_unique<MainWindow>();
+        w->show();
+        QTreeWidget *t = w->findChild<QTreeWidget *>();
+        QVERIFY(t);
+        QCOMPARE(t->font().family(), QApplication::font().family());
     }
     // The window doesn't wait for a disk that takes its time with the settings.
     void slowSettings() {

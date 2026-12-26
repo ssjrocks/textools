@@ -114,6 +114,8 @@ void applyTheme(QApplication &app, const QString &mode) {
     current = dark ? &Dark : &Light;
     const Theme &t = *current;
     app.setStyle(QStyleFactory::create("Fusion"));
+    // One font for all parts. Under GNOME, Qt 6.8 gives lists a fixed-width one; this drops such extras.
+    app.setFont(QFont(app.font()));
     QPalette p;
     p.setColor(QPalette::Window, t.window);
     p.setColor(QPalette::WindowText, t.text);
