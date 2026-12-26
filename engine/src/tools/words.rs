@@ -1416,12 +1416,11 @@ fn frequency(ctx: &Ctx, o: &Opts, t: &[Tree]) -> Result<Output> {
         return Err(e);
     }
     let raw = sink.into_inner().unwrap().finish()?;
-    let by_word = arrange(ctx, &raw, &How::Sorted(crate::order::Order {
-        by: By::Natural,
-        fold: true,
-        desc: false,
-        column: Some((b"\t".to_vec(), 2)),
-    }))?;
+    // The words arrive in any order. By exact spelling first, so that words which are equal in the
+    // list's own order ("Apple" and "apple", "1" and "01") always end up the same way round.
+    let order = |by, fold| How::Sorted(crate::order::Order { by, fold, desc: false, column: Some((b"\t".to_vec(), 2)) });
+    let exact = arrange(ctx, &raw, &order(By::Alpha, false))?;
+    let by_word = arrange(ctx, &exact, &order(By::Natural, true))?;
     let sorted = if o.str("sort") == "word" {
         by_word
     } else {

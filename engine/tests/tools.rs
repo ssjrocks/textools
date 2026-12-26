@@ -284,3 +284,23 @@ fn catalogue_is_sound() {
     }
     println!("{} tools", ids.len());
 }
+
+/// Words that are the same but for capitals or leading zeros come out in one order every time.
+#[test]
+fn frequency_is_the_same_every_time() {
+    let mut s = String::new();
+    for i in 0..400 {
+        s.push_str(&format!("word{i} Word{i} WORD{i} {i} 0{i}\n"));
+    }
+    let t = [Tree::from_bytes(s.into_bytes())];
+    let tool = tools::find("word-frequency").unwrap();
+    for sort in ["count", "word"] {
+        let o = json!({"case": true, "sort": sort}).as_object().unwrap().clone();
+        let first = run(&Ctx::with(16 << 20, 1), tool, &o, &t).unwrap();
+        for i in 0..40 {
+            let mut c = Ctx::with(16 << 20, 1 + (i % 8) as usize);
+            c.block = 100 + 37 * i;
+            assert_eq!(first, run(&c, tool, &o, &t).unwrap(), "{sort} {i}");
+        }
+    }
+}
