@@ -1,0 +1,12 @@
+name: Build
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          rustc -O probe.rs
+          ./probe.exe
