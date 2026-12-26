@@ -21,6 +21,7 @@
 #include <QProcess>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QScreen>
 #include <QSettings>
 #include <QSplitter>
 #include <QStatusBar>
@@ -217,7 +218,9 @@ MainWindow::MainWindow() : prefs(Prefs::load()), catalog(engine::catalog()) {
     connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, [this] { applyTheme(*qApp, prefs.theme); });
 
     QSettings s;
-    resize(1280, 800);
+    // Leaves room for the frame on small screens.
+    const QSize room = QGuiApplication::primaryScreen()->availableSize() - QSize(16, 48);
+    resize(QSize(1280, 800).boundedTo(room));
     restoreGeometry(s.value("window").toByteArray());
     if (s.contains("split"))
         split->restoreState(s.value("split").toByteArray());
