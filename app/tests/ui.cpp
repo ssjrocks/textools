@@ -14,6 +14,7 @@
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPlainTextEdit>
+#include <QProcess>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QSettings>
@@ -481,14 +482,15 @@ private slots:
 
     // A file bigger than any memory: opening, moving and typing must stay instant.
     void hugeFile() {
-#ifdef Q_OS_WIN
-        QSKIP("needs a sparse file");
-#else
         const QString p = dir.filePath("huge.txt");
         const quint64 size = 1ull << 40;
         {
             QFile f(p);
             QVERIFY(f.open(QIODevice::ReadWrite));
+#ifdef Q_OS_WIN
+            if (QProcess::execute("fsutil", {"sparse", "setflag", p}))
+                QSKIP("can't make a sparse file");
+#endif
             if (!f.resize(qint64(size)))
                 QSKIP("the disk can't hold a sparse file of 1 TB");
             f.write("first line\nsecond line\n");
@@ -541,7 +543,6 @@ private slots:
         });
         QCOMPARE(ed()->text().read(size - 19, 18), "the very last line");
         QVERIFY2(worst < 200, "something took too long");
-#endif
     }
     // The window has to answer while a tool works on something big.
     void staysResponsive() {
