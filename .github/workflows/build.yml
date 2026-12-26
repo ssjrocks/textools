@@ -27,7 +27,7 @@ jobs:
           sudo apt-get install -yq --no-install-recommends cmake ninja-build libgl-dev libegl-dev libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libxcb-randr0 libwayland-client0 libwayland-cursor0 libwayland-egl1 libgtk-3-0 libdbus-1-3 fonts-dejavu-core xvfb desktop-file-utils
           rustup toolchain install stable --profile minimal && rustup default stable
           pipx install aqtinstall
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
         with:
           path: |
             ~/Qt
@@ -45,6 +45,13 @@ jobs:
           cmake -S app -B build/app -G Ninja -DTESTS=ON -DCMAKE_PREFIX_PATH=$HOME/Qt/$QT/gcc_64 \
             -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON "-DCMAKE_INSTALL_RPATH=\$ORIGIN/../lib" -DCMAKE_EXE_LINKER_FLAGS=-Wl,--disable-new-dtags
           cmake --build build/app
+      - uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/Qt
+            ~/.cargo/registry
+            target
+          key: linux-${{ env.QT }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
       - name: Window tests
         run: |
           export LD_LIBRARY_PATH=$HOME/Qt/$QT/gcc_64/lib QT_PLUGIN_PATH=$HOME/Qt/$QT/gcc_64/plugins
@@ -96,7 +103,7 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
         with:
           path: |
             C:/Qt
@@ -119,6 +126,13 @@ jobs:
           cmake -S app -B build/app -G "Visual Studio 17 2022" -A x64 -DTESTS=ON "-DCMAKE_PREFIX_PATH=C:/Qt/$env:QT/msvc2022_64"
           cmake --build build/app --config Release --parallel
           if ($LASTEXITCODE) { exit 1 }
+      - uses: actions/cache/save@v6
+        with:
+          path: |
+            C:/Qt
+            ~/.cargo/registry
+            target
+          key: windows-${{ env.QT }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
       - name: Window tests
         run: |
           $p = Start-Process build/app/Release/ui-test.exe -ArgumentList "-o", "build/ui.txt,txt" -PassThru -NoNewWindow
