@@ -1,5 +1,6 @@
 #include "settings.h"
 #include "engine.h"
+#include "store.h"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -11,39 +12,36 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
-#include <QSettings>
 #include <QSpinBox>
 #include <QThread>
 
 Prefs Prefs::load() {
-    QSettings s;
     Prefs p;
     p.font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
     if (p.font.pointSizeF() < 6)
         p.font.setPointSizeF(11);
-    if (s.contains("font"))
-        p.font.setFamily(s.value("font").toString());
-    p.font.setPointSizeF(qBound(5.0, s.value("fontSize", p.font.pointSizeF()).toDouble(), 72.0));
-    p.theme = s.value("theme", "system").toString();
-    p.temp = s.value("temp").toString();
-    p.tab = qBound(1, s.value("tab", 4).toInt(), 32);
-    p.threads = s.value("threads", 0).toInt();
-    p.memory = s.value("memory", 0).toDouble();
-    p.wrap = s.value("wrap", true).toBool();
-    p.updates = s.value("updates", true).toBool();
+    if (const QString f = ::store::get("font").toString(); !f.isEmpty())
+        p.font.setFamily(f);
+    p.font.setPointSizeF(qBound(5.0, ::store::get("fontSize", p.font.pointSizeF()).toDouble(), 72.0));
+    p.theme = ::store::get("theme", "system").toString();
+    p.temp = ::store::get("temp").toString();
+    p.tab = qBound(1, ::store::get("tab", 4).toInt(), 32);
+    p.threads = ::store::get("threads", 0).toInt();
+    p.memory = ::store::get("memory", 0).toDouble();
+    p.wrap = ::store::get("wrap", true).toBool();
+    p.updates = ::store::get("updates", true).toBool();
     return p;
 }
 void Prefs::store() const {
-    QSettings s;
-    s.setValue("font", font.family());
-    s.setValue("fontSize", font.pointSizeF());
-    s.setValue("theme", theme);
-    s.setValue("temp", temp);
-    s.setValue("tab", tab);
-    s.setValue("threads", threads);
-    s.setValue("memory", memory);
-    s.setValue("wrap", wrap);
-    s.setValue("updates", updates);
+    ::store::set("font", font.family());
+    ::store::set("fontSize", font.pointSizeF());
+    ::store::set("theme", theme);
+    ::store::set("temp", temp);
+    ::store::set("tab", tab);
+    ::store::set("threads", threads);
+    ::store::set("memory", memory);
+    ::store::set("wrap", wrap);
+    ::store::set("updates", updates);
 }
 void Prefs::apply() const { engine::configure(temp, quint64(memory * 1e9), threads); }
 

@@ -6,6 +6,7 @@
 #include "theme.h"
 #include "toollist.h"
 #include "updater.h"
+#include "store.h"
 #include <QApplication>
 #include <QCloseEvent>
 #include <QDesktopServices>
@@ -22,7 +23,6 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScreen>
-#include <QSettings>
 #include <QSplitter>
 #include <QStatusBar>
 #include <QStyleHints>
@@ -217,15 +217,14 @@ MainWindow::MainWindow() : prefs(Prefs::load()), catalog(engine::catalog()) {
     connect(&slow, &QTimer::timeout, this, &MainWindow::updateStatus);
     connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, [this] { applyTheme(*qApp, prefs.theme); });
 
-    QSettings s;
     // Leaves room for the frame on small screens.
     const QSize room = QGuiApplication::primaryScreen()->availableSize() - QSize(16, 48);
     resize(QSize(1280, 800).boundedTo(room));
-    restoreGeometry(s.value("window").toByteArray());
-    if (s.contains("split"))
-        split->restoreState(s.value("split").toByteArray());
+    restoreGeometry(store::get("window").toByteArray());
+    if (const QByteArray b = store::get("split").toByteArray(); !b.isEmpty())
+        split->restoreState(b);
     newPage();
-    showTool(s.value("tool", "sort-lines").toString());
+    showTool(store::get("tool", "sort-lines").toString());
     applyPrefs();
     page()->ed->setFocus();
     if (prefs.updates)
@@ -674,9 +673,8 @@ void MainWindow::closeEvent(QCloseEvent *e) {
             askToClose([this] { close(); });
             return;
         }
-    QSettings s;
-    s.setValue("window", saveGeometry());
-    s.setValue("split", split->saveState());
+    store::set("window", saveGeometry());
+    store::set("split", split->saveState());
     if (job)
         job->cancel();
     e->accept();
@@ -707,20 +705,19 @@ void MainWindow::checkDisk() {
     }
 }
 void MainWindow::remember(const QString &path) {
-    QSettings s;
-    QStringList v = s.value("recent").toStringList();
+    QStringList v = store::get("recent").toStringList();
     v.removeAll(path);
     v.prepend(path);
-    s.setValue("recent", v.mid(0, 12));
+    store::set("recent", v.mid(0, 12));
 }
 void MainWindow::fillRecent() {
     recent->clear();
-    const QStringList v = QSettings().value("recent").toStringList();
+    const QStringList v = store::get("recent").toStringList();
     for (const QString &f : v)
         recent->addAction(QDir::toNativeSeparators(f).replace('&', "&&"), this, [this, f] { openFiles({f}); });
     if (!v.isEmpty()) {
         recent->addSeparator();
-        recent->addAction(tr("Clear this list"), this, [] { QSettings().remove("recent"); });
+        recent->addAction(tr("Clear this list"), this, [] { store::remove("recent"); });
     } else {
         recent->addAction(tr("Nothing yet"))->setEnabled(false);
     }
@@ -812,7 +809,7 @@ void MainWindow::showTool(const QString &id) {
     list->setCurrent(id);
     panel->show();
     act["opts"]->setChecked(true);
-    QSettings().setValue("tool", id);
+    store::set("tool", id);
 }
 
 // ---------------------------------------------------------------------------- tools

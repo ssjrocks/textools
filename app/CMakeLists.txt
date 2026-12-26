@@ -25,7 +25,7 @@ add_library(ui STATIC
   src/engine.cpp src/engine.h src/theme.cpp src/theme.h src/editor.cpp src/editor.h
   src/findbar.cpp src/findbar.h src/toollist.cpp src/toollist.h src/toolpanel.cpp src/toolpanel.h
   src/diffview.cpp src/diffview.h src/tally.cpp src/tally.h src/settings.cpp src/settings.h
-  src/updater.cpp src/updater.h src/log.cpp src/log.h src/mainwindow.cpp src/mainwindow.h)
+  src/updater.cpp src/updater.h src/log.cpp src/log.h src/store.cpp src/store.h src/mainwindow.cpp src/mainwindow.h)
 target_include_directories(ui PUBLIC src)
 target_link_libraries(ui PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network ${ENGINE})
 if(WIN32)

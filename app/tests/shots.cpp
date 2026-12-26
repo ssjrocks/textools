@@ -4,11 +4,11 @@
 #include "findbar.h"
 #include "mainwindow.h"
 #include "theme.h"
+#include "store.h"
 #include <QApplication>
 #include <QStandardPaths>
 #include <QAction>
 #include <QLineEdit>
-#include <QSettings>
 #include <QTabWidget>
 #include <QTest>
 
@@ -16,7 +16,7 @@ int main(int argc, char **argv) {
     QStandardPaths::setTestModeEnabled(true);
     QCoreApplication::setOrganizationName("Textools");
     QCoreApplication::setApplicationName("Textools-shots");
-    QSettings().clear();
+    store::clear();
     QApplication app(argc, argv);
     const QString dir = app.arguments().value(1, ".");
     Prefs p = Prefs::load();

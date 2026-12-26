@@ -1,4 +1,5 @@
 #include "toolpanel.h"
+#include "store.h"
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QEvent>
@@ -12,7 +13,6 @@
 #include <QPushButton>
 #include <QRadioButton>
 #include <QScrollArea>
-#include <QSettings>
 #include <QSpinBox>
 #include <QStyle>
 #include <QToolButton>
@@ -172,7 +172,7 @@ void ToolPanel::build() {
             wanted << 0;
         buildSlots();
     }
-    const QJsonObject kept = QJsonDocument::fromJson(QSettings().value("tools/" + tool()).toByteArray()).object();
+    const QJsonObject kept = QJsonDocument::fromJson(store::get("tools/" + tool()).toByteArray()).object();
     for (const auto &x : cur["options"].toArray()) {
         const QJsonObject o = x.toObject();
         Field f;
@@ -421,7 +421,7 @@ void ToolPanel::setOption(const QString &key, const QJsonValue &v) {
 void ToolPanel::optionChanged() {
     showFields();
     if (!tool().isEmpty())
-        QSettings().setValue("tools/" + tool(), QJsonDocument(options(true)).toJson(QJsonDocument::Compact));
+        store::set("tools/" + tool(), QJsonDocument(options(true)).toJson(QJsonDocument::Compact));
     later.start();
 }
 void ToolPanel::textChanged() { later.start(); }

@@ -1,5 +1,6 @@
 #include "tally.h"
 #include "engine.h"
+#include "store.h"
 #include <QApplication>
 #include <QCheckBox>
 #include <QClipboard>
@@ -14,7 +15,6 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QScrollArea>
-#include <QSettings>
 #include <QSpinBox>
 #include <QToolButton>
 
@@ -101,7 +101,7 @@ Tally::Tally(QWidget *parent) : QWidget(parent) {
 }
 
 void Tally::load() {
-    const QJsonObject o = QJsonDocument::fromJson(QSettings().value("tally").toByteArray()).object();
+    const QJsonObject o = QJsonDocument::fromJson(store::get("tally").toByteArray()).object();
     for (const auto &v : o["counters"].toArray())
         list << Counter{v[QLatin1String("name")].toString(), v[QLatin1String("key")].toString(), v[QLatin1String("value")].toInteger(), v[QLatin1String("start")].toInteger(), v[QLatin1String("step")].toInteger(1)};
     if (list.isEmpty())
@@ -125,7 +125,7 @@ void Tally::save() const {
     QJsonObject p{{"align", align->currentIndex()}, {"size", size->value()}, {"order", order->text()}};
     for (auto [w, k] : {std::pair{edit, "edit"}, {names, "names"}, {plus, "plus"}, {minus, "minus"}, {clickName, "clickName"}, {clickCount, "clickCount"}, {sound, "sound"}, {keys, "keys"}})
         p[k] = w->isChecked();
-    QSettings().setValue("tally", QJsonDocument(QJsonObject{{"counters", a}, {"look", p}}).toJson(QJsonDocument::Compact));
+    store::set("tally", QJsonDocument(QJsonObject{{"counters", a}, {"look", p}}).toJson(QJsonDocument::Compact));
 }
 QString Tally::report() const {
     QString s;

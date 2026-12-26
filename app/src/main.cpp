@@ -2,6 +2,7 @@
 #include "log.h"
 #include "mainwindow.h"
 #include "theme.h"
+#include "store.h"
 #include <QApplication>
 #include <QFileInfo>
 #include <QLocalServer>
@@ -78,9 +79,11 @@ int main(int argc, char **argv) {
         QTemporaryDir d;
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, d.path());
-        QSettings().setValue("updates", false);
+        store::set("updates", false);
         applyTheme(app, "system");
-        return check(app);
+        const int r = check(app);
+        store::flush(); // before the folder goes
+        return r;
     }
     QStringList files;
     bool own = false;

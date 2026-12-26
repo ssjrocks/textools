@@ -3,6 +3,7 @@
 #include "editor.h"
 #include "findbar.h"
 #include "mainwindow.h"
+#include "store.h"
 #include "tally.h"
 #include "updater.h"
 #include <QAction>
@@ -14,6 +15,7 @@
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPlainTextEdit>
+#include <QLockFile>
 #include <QProcess>
 #include <QPushButton>
 #include <QScrollBar>
@@ -93,8 +95,8 @@ private slots:
         QVERIFY(dir.isValid());
     }
     void init() {
-        QSettings().clear();
-        QSettings().setValue("updates", false);
+        store::clear();
+        store::set("updates", false);
         w = std::make_unique<MainWindow>();
         w->resize(1200, 760);
         w->show();
@@ -380,6 +382,37 @@ private slots:
         QVERIFY(text().startsWith("A NEW FIRST LINE\nLINE 0 WITH"));
         ed()->undo();
         QVERIFY(text().startsWith("a new first line\nline 0 with"));
+    }
+    // The window doesn't wait for a disk that takes its time with the settings.
+    void slowSettings() {
+        store::flush();
+#ifndef Q_OS_WIN // there they are in the registry
+        const QString file = QSettings().fileName();
+        QLockFile busy(file + ".lock");
+        QVERIFY(busy.lock());
+#endif
+        QElapsedTimer t;
+        t.start();
+        use("convert-case", {{"style", "upper"}});
+        ed()->insertText("some words\n");
+        ed()->selectAll();
+        use("sort-lines", {{"order", "length"}});
+        store::set("tab", 7);
+        QCOMPARE(store::get("tab").toInt(), 7);
+        const qint64 ms = t.elapsed();
+        QVERIFY2(ms < 1000, qPrintable(QString("took %1 ms").arg(ms)));
+#ifndef Q_OS_WIN
+        // Read past QSettings, which would wait as well.
+        QVERIFY(!load(file).contains("tab=7"));
+        busy.unlock();
+#endif
+        store::flush();
+        QCOMPARE(QSettings().value("tab").toInt(), 7);
+        QCOMPARE(QSettings().value("tool").toString(), "sort-lines");
+        QVERIFY(QSettings().value("tools/sort-lines").toString().contains("length"));
+        store::remove("tab");
+        store::flush();
+        QVERIFY(!QSettings().contains("tab"));
     }
     void openFails() {
         w->openFiles({dir.filePath("missing.txt")});
