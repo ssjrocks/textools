@@ -66,7 +66,7 @@ jobs:
           . /etc/os-release; echo "== $PRETTY_NAME"
           # Every library must be there (the GTK file dialog only where GTK is).
           for f in $(find /usr/lib/textools -type f \( -name '*.so*' -o -path '*/bin/textools*' \) ! -name libqgtk3.so ! -name qt.conf); do
-            ldd $f | sed -n "s|^\t\(.*\) => not found|missing: \1 for ${f##*/}|p"
+            LD_LIBRARY_PATH=/usr/lib/textools/lib ldd $f | sed -n "s|^\t\(.*\) => not found|missing: \1 for ${f##*/}|p"
           done | sort -u | tee /tmp/missing
           test ! -s /tmp/missing
           textools --version
@@ -83,6 +83,7 @@ jobs:
           echo "== AppImage"
           APPIMAGE_EXTRACT_AND_RUN=1 QT_QPA_PLATFORM=xcb xvfb-run -a dist/*.AppImage --check
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: linux
           path: dist/*
