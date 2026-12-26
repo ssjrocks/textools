@@ -24,16 +24,16 @@ def small(name, colour, *lines):
     """A little line drawing on a 16 grid, in normal and double size."""
     for scale, tail in ((1, ''), (2, '@2x')):
         k = 16 * scale
-        big = Image.new('RGBA', (k * 8, k * 8), (0, 0, 0, 0))
+        big = Image.new('RGBA', (k * 16, k * 16), (0, 0, 0, 0))
         g = ImageDraw.Draw(big)
-        u = scale * 8
+        u = scale * 16
         for line in lines:
             pts = [(x * u, y * u) for x, y in line]
-            g.line(pts, fill=colour, width=int(1.7 * u), joint='curve')
+            g.line(pts, fill=colour, width=int(1.4 * u), joint='curve')
             for x, y in (pts[0], pts[-1]):
-                r = 0.85 * u
+                r = 0.7 * u
                 g.ellipse((x - r, y - r, x + r, y + r), fill=colour)
-        big.resize((k, k), Image.LANCZOS).save(os.path.join(root, name + tail + '.png'))
+        big.resize((k, k), Image.BOX).save(os.path.join(root, name + tail + '.png'))
 
 
 grey = '#7a8894'

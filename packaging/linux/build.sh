@@ -49,7 +49,7 @@ Version: $version
 Section: editors
 Priority: optional
 Architecture: amd64
-Depends: libc6 (>= 2.35), libstdc++6 (>= 11), libgcc-s1, zlib1g, libglib2.0-0t64 | libglib2.0-0, libfontconfig1, libfreetype6, libdbus-1-3, libegl1, libgl1, libopengl0, libx11-6, libx11-xcb1, libxcb1, libxcb-glx0, libxcb-randr0, libxcb-render0, libxcb-shape0, libxcb-shm0, libxcb-sync1, libxcb-xfixes0, libwayland-client0, libwayland-cursor0, libwayland-egl1, xkb-data
+Depends: libc6 (>= 2.35), libstdc++6 (>= 11), libgcc-s1, zlib1g, libglib2.0-0t64 | libglib2.0-0, libgssapi-krb5-2, libfontconfig1, libfreetype6, libdbus-1-3, libegl1, libgl1, libopengl0, libx11-6, libx11-xcb1, libxcb1, libxcb-glx0, libxcb-randr0, libxcb-render0, libxcb-shape0, libxcb-shm0, libxcb-sync1, libxcb-xfixes0, libwayland-client0, libwayland-cursor0, libwayland-egl1, xkb-data
 Recommends: libssl3t64 | libssl3, xdg-desktop-portal
 Maintainer: ssjrocks <70337439+ssjrocks@users.noreply.github.com>
 Homepage: https://github.com/ssjrocks/textools

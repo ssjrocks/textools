@@ -37,7 +37,7 @@ QTabBar { background: @window; qproperty-drawBase: 0; }
 QTabBar::tab { background: transparent; color: @dim; padding: 6px 8px 6px 12px; border: 0; border-bottom: 2px solid transparent; }
 QTabBar::tab:selected { color: @text; background: @paper; border-bottom: 2px solid @accent; }
 QTabBar::tab:hover:!selected { color: @text; }
-QTabBar::close-button { image: url(:/close.png); border-radius: 4px; padding: 1px; }
+QTabBar::close-button { image: url(:/close.png); border-radius: 4px; }
 QTabBar::close-button:hover { background: @line; }
 QTreeWidget { background: transparent; border: 0; outline: 0; selection-background-color: transparent; }
 QTreeWidget::item { padding: 3px 7px; border-radius: 4px; }
@@ -46,7 +46,7 @@ QTreeWidget::item:selected { background: @select; color: @text; }
 QTreeWidget::branch { background: transparent; }
 QLineEdit, QPlainTextEdit, QAbstractSpinBox, QComboBox { background: @paper; color: @text; border: 1px solid @line; border-radius: 5px; padding: 4px 6px; selection-background-color: @select; selection-color: @text; }
 QComboBox::drop-down { border: 0; width: 24px; }
-QComboBox::down-arrow { image: url(:/down.png); width: 14px; height: 14px; }
+QComboBox::down-arrow { image: url(:/down.png); width: 16px; height: 16px; }
 QAbstractSpinBox { padding-right: 22px; }
 QAbstractSpinBox::up-button, QAbstractSpinBox::down-button { subcontrol-origin: border; background: transparent; border: 0; width: 22px; }
 QAbstractSpinBox::up-button { subcontrol-position: top right; margin-top: 2px; }
