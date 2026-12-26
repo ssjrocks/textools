@@ -7,7 +7,7 @@
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QSettings>
-#include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QTimer>
 #include <cstdio>
 #ifdef Q_OS_WIN
@@ -74,8 +74,10 @@ int main(int argc, char **argv) {
     CreateMutexW(nullptr, FALSE, L"TextoolsRunning");
 #endif
     if (app.arguments().contains("--check")) {
-        QStandardPaths::setTestModeEnabled(true);
-        QCoreApplication::setApplicationName("Textools-check");
+        // Settings of its own that disappear again.
+        QTemporaryDir d;
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, d.path());
         QSettings().setValue("updates", false);
         applyTheme(app, "system");
         return check(app);
