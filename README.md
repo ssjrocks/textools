@@ -78,7 +78,7 @@ cmake -S app -B build/app && cmake --build build/app
 build/app/textools
 ```
 
-`engine` holds the tools and everything about large files, in Rust; `app` is the window, in C++ with Qt; `cli` is the command line. Tests: `cargo test`, and for the window `cmake -S app -B build/app -DTESTS=ON` and `build/app/ui-test`.
+`engine` holds the tools and everything about large files, in Rust; `app` is the window, in C++ with Qt; `cli` is the command line. Tests: `cargo test`, and for the window `cmake -S app -B build/app -DTESTS=ON` and `build/app/ui-test`. Scripts in `tools` try the hard cases on Linux: little memory (`lowmem.sh`), a slow disk (`slowdisk.sh`) and a full one (`fulldisk.sh`).
 
 ## Licence
 
